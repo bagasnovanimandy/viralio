@@ -1,0 +1,27 @@
+# Viralio — public TLS reverse proxy.
+# {$APP_DOMAIN} and {$TLS_EMAIL} are injected from .env via docker-compose.
+# Caddy provisions and renews a Let's Encrypt certificate automatically.
+{
+	email {$TLS_EMAIL}
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	# Large uploads (clips can be sizeable) — mirror nginx client_max_body_size.
+	request_body {
+		max_size 512MB
+	}
+
+	# Forward everything to the internal nginx service (plain HTTP, Docker network).
+	reverse_proxy nginx:80
+
+	# Basic hardening headers.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
