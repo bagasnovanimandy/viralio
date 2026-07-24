@@ -1,0 +1,12 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 6
+    paths:
+        - app
+    reportUnmatchedIgnoredErrors: false
+    ignoreErrors:
+        # Pipeline step methods intentionally declare a nullable return type for
+        # the base-class contract even when a given subclass always returns a value.
+        - '#never returns null so it can be removed from the return type#'

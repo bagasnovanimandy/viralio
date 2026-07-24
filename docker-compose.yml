@@ -1,0 +1,109 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: viralio-app
+    container_name: viralio-app
+    restart: unless-stopped
+    environment:
+      CONTAINER_ROLE: app
+    env_file: .env
+    volumes:
+      - storage-data:/var/www/html/storage/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - viralio
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: viralio-nginx
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./public:/var/www/html/public:ro
+    depends_on:
+      - app
+    networks:
+      - viralio
+
+  horizon:
+    image: viralio-app
+    container_name: viralio-horizon
+    restart: unless-stopped
+    environment:
+      CONTAINER_ROLE: horizon
+    env_file: .env
+    volumes:
+      - storage-data:/var/www/html/storage/app
+    depends_on:
+      app:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - viralio
+
+  scheduler:
+    image: viralio-app
+    container_name: viralio-scheduler
+    restart: unless-stopped
+    environment:
+      CONTAINER_ROLE: scheduler
+    env_file: .env
+    volumes:
+      - storage-data:/var/www/html/storage/app
+    depends_on:
+      app:
+        condition: service_started
+    networks:
+      - viralio
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: viralio-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-viralio}
+      POSTGRES_USER: ${DB_USERNAME:-viralio}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    expose:
+      - "5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-viralio} -d ${DB_DATABASE:-viralio}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - viralio
+
+  redis:
+    image: redis:7-alpine
+    container_name: viralio-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    expose:
+      - "6379"
+    networks:
+      - viralio
+
+networks:
+  viralio:
+    driver: bridge
+
+volumes:
+  pg-data:
+  redis-data:
+  storage-data:
