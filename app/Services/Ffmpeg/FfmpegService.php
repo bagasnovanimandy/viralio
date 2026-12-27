@@ -52,10 +52,13 @@ final class FfmpegService implements VideoProcessor
         $files = glob($dir.'/chunk_*.mp3') ?: [];
         sort($files);
 
-        $base = rtrim($this->disk()->path(''), '/').'/';
+        // Rebuild disk-relative paths from the known output dir + file name.
+        // Stripping the absolute disk root breaks on Windows, where path('')
+        // mixes "\\" and "/" separators and never matches the glob results.
+        $relativeDir = rtrim($outputDir, '/');
 
         return array_map(
-            static fn (string $absolute): string => ltrim(str_replace($base, '', $absolute), '/'),
+            static fn (string $absolute): string => $relativeDir.'/'.basename($absolute),
             $files,
         );
     }

@@ -13,33 +13,56 @@ Built with **Laravel 12 · PHP 8.4 · Filament v4 · PostgreSQL · Redis · Hori
 
 Everything is containerized. You only need Docker + the Compose plugin.
 
+### Local (your own machine, no domain)
+
 ```bash
 cp .env.example .env         # then set GOOGLE_API_KEY (or add a key in Settings later)
+docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+```
+
+`docker-compose.local.yml` publishes nginx on port **8080** and keeps Caddy switched off, so no
+domain or TLS certificate is needed. Open **http://localhost:8080**.
+
+### Server (public domain with HTTPS)
+
+1. Point your domain's DNS (A record) at the server and open ports 80 and 443.
+2. In `.env` set `APP_DOMAIN=your.domain`, `APP_URL=https://your.domain`, `TLS_EMAIL`,
+   `APP_ENV=production`, `APP_DEBUG=false`, and a strong `ADMIN_PASSWORD`.
+3. Start the stack with the base file only:
+
+```bash
 docker compose up -d --build
 ```
+
+Caddy obtains and renews a Let's Encrypt certificate automatically and proxies to nginx over the
+internal Docker network. Open **https://your.domain**.
+
+### Services
 
 The `app` container waits for PostgreSQL, runs migrations + seeders, links storage, and caches
 config. Services that come up:
 
-| Service     | Purpose                                    | Port |
-|-------------|--------------------------------------------|------|
-| `nginx`     | Web entrypoint → Filament panel + API      | 8080 |
-| `app`       | PHP-FPM (Laravel, ffmpeg, yt-dlp baked in) | —    |
-| `horizon`   | Queue worker for the processing pipeline   | —    |
-| `scheduler` | `schedule:work` (Horizon snapshots, prune) | —    |
-| `postgres`  | Database                                   | 5432 |
-| `redis`     | Cache / queue / sessions                   | 6379 |
+| Service     | Purpose                                         | Host port                  |
+|-------------|-------------------------------------------------|----------------------------|
+| `caddy`     | Public TLS reverse proxy (Let's Encrypt)        | 80, 443 (server only)      |
+| `nginx`     | Web server → Filament panel + API               | 8080 (local only), else internal |
+| `app`       | PHP-FPM (Laravel, ffmpeg, yt-dlp baked in)      | —                          |
+| `horizon`   | Queue worker for the processing pipeline        | —                          |
+| `scheduler` | `schedule:work` (Horizon snapshots, prune)      | —                          |
+| `postgres`  | Database                                        | internal only              |
+| `redis`     | Cache / queue / sessions                        | internal only              |
 
-Open **http://localhost:8080** and log in with the seeded admin:
+Log in with the seeded admin:
 
 ```
 Email:    admin@viralio.test
 Password: password
 ```
 
-(Override via `ADMIN_EMAIL` / `ADMIN_PASSWORD` before first boot.)
+Set `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env` **before first boot** — always change them on a
+public server.
 
-Horizon dashboard: **http://localhost:8080/horizon**.
+Horizon dashboard: `/horizon` (e.g. **http://localhost:8080/horizon** locally).
 
 ### First run
 

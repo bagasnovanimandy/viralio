@@ -1,0 +1,16 @@
+# ---------------------------------------------------------------------------
+# Local development override — no domain or TLS certificate needed.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+#
+# Publishes nginx on http://localhost:8080 and keeps Caddy (public TLS proxy)
+# switched off. For a server with a real domain, use docker-compose.yml alone.
+# ---------------------------------------------------------------------------
+services:
+  nginx:
+    ports:
+      - "8080:80"
+
+  caddy:
+    # Only started when explicitly requested with `--profile tls`.
+    profiles: ["tls"]
